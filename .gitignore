@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Build & Release artifacts (DMG is published via GitHub Releases)
+build/
+dist/
+
+# Local private working notes & historical drafts
+docs/
+*.xcuserstate
+.swiftpm/
