@@ -78,7 +78,7 @@
 
 ### 方式一：直接下载 DMG 安装包（推荐）
 
-前往 [GitHub Releases](https://github.com/TinySing/YiJian/releases/latest) 下载最新的 `YiJian-v1.0.0-arm64.dmg`，双击打开并将 **一见.app** 拖入 `Applications` 文件夹即可。
+前往 [GitHub Releases](https://github.com/TinySing/YiJian/releases/latest) 下载最新的 `YiJian-v1.0.1-arm64.dmg`，退出正在运行的一见后，双击打开并将 **一见.app** 拖入 `Applications` 文件夹，替换旧版即可。
 
 > **首次打开提示**：由于开源个人项目使用 ad-hoc 签名（未购 Apple 开发者证书），首次打开若系统提示「无法验证开发者」，在终端执行一次以下命令清除隔离标记即可正常启动：
 > ```bash
