@@ -24,10 +24,10 @@
 
 ## 界面预览
 
-### 悬浮主面板（实拍）
+### 悬浮主面板 · 圆球模式 · 贴边吸附胶囊
 
 <p align="center">
-  <img src="assets/overview.png" width="320" alt="一见 YiJian 主面板实拍：多源 AI 额度、余额曲线与待办提醒" />
+  <img src="assets/overview.png" width="100%" alt="一见 YiJian 界面展示：基于最新面板截图合成，展示多源 AI 额度、余额曲线、圆球模式与贴边吸附胶囊" />
 </p>
 
 ### 深色玻璃强提醒（待办 & 定时任务示意）
