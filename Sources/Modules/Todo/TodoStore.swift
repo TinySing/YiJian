@@ -111,6 +111,8 @@ struct Todo: Codable, Identifiable, Hashable {
     var nextReminderAt: Date?         // 下一次置顶弹窗提醒时刻（nil = 本周期无需再弹）
     var reminderDismissed: Bool       // 本周期是否已点「不再提醒」
 
+    var canCancelReminder: Bool { !completed && !reminderDismissed }
+
     var reminderSummary: String? {
         var parts: [String] = []
         if leadMinutes > 0 {
@@ -253,8 +255,7 @@ final class TodoStore: ObservableObject {
 
     /// 弹窗触发时记录：若配置了间隔反复提醒，自动预约 N 分钟后的下一次追提醒；否则置空等待用户操作
     func markReminderFired(_ id: UUID) {
-        guard let idx = todos.firstIndex(where: { $0.id == id }) else { return }
-        guard !todos[idx].completed, !todos[idx].reminderDismissed else { return }
+        guard let idx = todos.firstIndex(where: { $0.id == id && $0.canCancelReminder }) else { return }
         if todos[idx].repeatIntervalMinutes > 0 {
             todos[idx].nextReminderAt = Date().addingTimeInterval(TimeInterval(todos[idx].repeatIntervalMinutes * 60))
         } else {
@@ -264,19 +265,18 @@ final class TodoStore: ObservableObject {
     }
 
     /// 弹窗点「稍后提醒」：延迟 minutes 分钟后继续弹
-    func snoozeReminder(_ id: UUID, minutes: Int) {
-        guard let idx = todos.firstIndex(where: { $0.id == id }) else { return }
+    func snoozeReminder(_ id: UUID, dueDate: Date, minutes: Int) {
+        guard let idx = reminderIndex(id, dueDate: dueDate) else { return }
         let safeMins = max(1, minutes)
-        todos[idx].reminderDismissed = false
         todos[idx].nextReminderAt = Date().addingTimeInterval(TimeInterval(safeMins * 60))
         save()
     }
 
-    /// 弹窗点「不再提醒」：
+    /// 取消本次提醒：
     /// - 一次性待办：停止继续弹窗（保留在列表里等待完成）
     /// - 循环待办：结束本次周期，自动推进到下一次循环日期重新待命
-    func dismissReminder(_ id: UUID) {
-        guard let idx = todos.firstIndex(where: { $0.id == id }) else { return }
+    func dismissReminder(_ id: UUID, dueDate: Date) {
+        guard let idx = reminderIndex(id, dueDate: dueDate) else { return }
         if todos[idx].recurrence.isRecurring {
             advanceRecurringCycle(at: idx, markCompletedAt: false)
         } else {
@@ -287,17 +287,13 @@ final class TodoStore: ObservableObject {
     }
 
     /// 弹窗点「已完成」
-    func completeFromReminder(_ id: UUID) {
-        guard let idx = todos.firstIndex(where: { $0.id == id }) else { return }
-        if todos[idx].recurrence.isRecurring {
-            advanceRecurringCycle(at: idx, markCompletedAt: true)
-        } else {
-            todos[idx].completed = true
-            todos[idx].completedAt = Date()
-            todos[idx].reminderDismissed = true
-            todos[idx].nextReminderAt = nil
-            save()
-        }
+    func completeFromReminder(_ id: UUID, dueDate: Date) {
+        guard reminderIndex(id, dueDate: dueDate) != nil else { return }
+        toggleComplete(id)
+    }
+
+    private func reminderIndex(_ id: UUID, dueDate: Date) -> Int? {
+        todos.firstIndex { $0.id == id && $0.dueDate == dueDate && $0.canCancelReminder }
     }
 
     /// 循环待办推进到下一个触发周期

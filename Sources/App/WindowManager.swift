@@ -1589,16 +1589,17 @@ struct FloatQuotaSection: View {
                     }
                     .frame(height: 20)
 
-                    // 倒计时 = 36pt 标签列 + 时间列，清晰对齐
                     VStack(alignment: .leading, spacing: 1.5) {
                         ForEach(Array(windows.enumerated()), id: \.offset) { _, w in
                             HStack(spacing: 0) {
-                                Text(Self.shortWindowLabel(w))
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(SoftPalette.windowName)
-                                    .frame(width: 36, alignment: .leading)
-                                    .lineLimit(1)
-                                Text(Self.resetSuffix(w))
+                                if result.source != .grokbot {
+                                    Text(Self.shortWindowLabel(w))
+                                        .font(.system(size: 10.5, weight: .medium))
+                                        .foregroundStyle(SoftPalette.windowName)
+                                        .frame(width: 36, alignment: .leading)
+                                        .lineLimit(1)
+                                }
+                                Text(result.source == .grokbot ? Self.grokBotResetText(w) : Self.resetSuffix(w))
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(SoftPalette.countdownValue)
                                     .monospacedDigit()
@@ -1818,6 +1819,25 @@ struct FloatQuotaSection: View {
         if secs < 60 { return "即将重置" }
         if secs > 99 * 86400 { return "99 天+" }
         return w.resetCountdownText + " 后"
+    }
+
+    static func grokBotResetText(_ window: UsageWindow, now: Date = Date()) -> String {
+        guard let resetAt = window.resetAt else { return "重置时间未知" }
+        let remaining = resetAt.timeIntervalSince(now)
+        if remaining < 60 { return "即将重置" }
+        if remaining > 99 * 86400 { return "重置时间超过 99 天" }
+
+        let seconds = Int(remaining)
+        if seconds >= 86400 {
+            let days = seconds / 86400
+            let hours = seconds % 86400 / 3600
+            return hours == 0 ? "\(days) 天后重置" : "\(days) 天 \(hours) 小时后重置"
+        }
+        if seconds >= 3600 {
+            let hours = Int(ceil(remaining / 3600))
+            return "约 \(hours) 小时后重置"
+        }
+        return "\(seconds / 60) 分钟后重置"
     }
 
     /// 取不到额度的来源：与正常行完全对齐（左 padding 14pt + icon 与标题行顶对齐）
@@ -2139,10 +2159,10 @@ struct FloatTodoSection: View {
                             PanelTodoRow(
                                 todo: todo,
                                 shimmerActive: shimmerActive,
-                                staggerDelay: Double(index) * 0.35
-                            ) {
-                                todoStore.toggleComplete(todo.id)
-                            }
+                                staggerDelay: Double(index) * 0.35,
+                                onToggle: { todoStore.toggleComplete(todo.id) },
+                                onCancelReminder: { todoStore.dismissReminder(todo.id, dueDate: todo.dueDate) }
+                            )
                         }
                     }
                 }
@@ -2155,12 +2175,13 @@ struct FloatTodoSection: View {
     }
 }
 
-/// 面板里的紧凑待办行（只读列表，点勾即完成；未完成待办带柔和玻璃底 + GPU 流光扫过提示）
+/// 面板里的紧凑待办行，支持标记完成和取消提醒。
 struct PanelTodoRow: View {
     let todo: Todo
     var shimmerActive: Bool = true
     var staggerDelay: TimeInterval = 0
     let onToggle: () -> Void
+    let onCancelReminder: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -2182,6 +2203,7 @@ struct PanelTodoRow: View {
                     )
             }
             .buttonStyle(.plain)
+            .help(todo.completed ? "标记未完成" : "标记完成")
 
             Text(todo.title)
                 .font(.system(size: 12, weight: todo.completed ? .regular : .medium))
@@ -2195,6 +2217,19 @@ struct PanelTodoRow: View {
                 .font(.system(size: 10.5, weight: isUrgent ? .semibold : .medium))
                 .foregroundStyle(isOverdue ? SoftPalette.overdraft : (isUrgent ? Color(hex: 0xFFB340) : Color(hex: 0x9AD8FF)))
                 .monospacedDigit()
+
+            if todo.canCancelReminder {
+                Button(action: onCancelReminder) {
+                    Image(systemName: "bell.slash")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(SoftPalette.textSecondary)
+                        .frame(width: 20, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("取消提醒")
+                .help("取消本次提醒")
+            }
         }
         .padding(.horizontal, 7)
         .frame(height: WindowManager.panelTodoRowHeight)
@@ -2208,7 +2243,7 @@ struct PanelTodoRow: View {
             .clipShape(shape)
             .allowsHitTesting(false)
         )
-        .overlay(shape.stroke(strokeColor, lineWidth: 0.65))
+        .overlay(shape.stroke(strokeColor, lineWidth: 0.65).allowsHitTesting(false))
     }
 
     private static let hhmmFormatter: DateFormatter = {

@@ -88,7 +88,7 @@
 
 ### 方式二：从源码编译（无需 Xcode）
 
-只需系统自带的 Xcode Command Line Tools（`xcode-select --install`），一条命令编译打包：
+只需系统自带的 Xcode Command Line Tools（`xcode-select --install`），运行以下命令编译并安装：
 
 ```bash
 git clone https://github.com/TinySing/YiJian.git
@@ -96,10 +96,9 @@ cd YiJian
 ./build.sh
 ```
 
-编译产物位于 `build/一见.app`，安装到应用程序目录并启动：
+构建成功后会替换 `/Applications/一见.app`，请先退出正在运行的一见。启动应用：
 
 ```bash
-rm -rf /Applications/一见.app && mv build/一见.app /Applications/一见.app
 open /Applications/一见.app
 ```
 

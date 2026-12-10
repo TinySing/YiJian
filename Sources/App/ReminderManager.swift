@@ -19,7 +19,7 @@ struct ReminderItem: Identifiable, Equatable {
     let kind: Kind
     let title: String
     let note: String?
-    let dueDate: Date?
+    let dueDate: Date
     let recurrenceLabel: String?
     let defaultSnoozeMinutes: Int
     let repeatIntervalMinutes: Int
@@ -73,11 +73,18 @@ final class ReminderManager: ObservableObject {
         nextTodoTimer = nil
 
         guard let todoStore else { return }
+        let todos = todoStore.todos
+        for entry in activePanels {
+            guard !entry.item.isPreview, case .todo(let id) = entry.item.kind else { continue }
+            if !todos.contains(where: { $0.id == id && $0.dueDate == entry.item.dueDate && $0.canCancelReminder }) {
+                closePopup(id: entry.id)
+            }
+        }
         let now = Date()
 
         // 找出所有未完成且未点「不再提醒」的待办里最早的 nextReminderAt
-        let candidates = todoStore.todos.compactMap { todo -> (Todo, Date)? in
-            guard !todo.completed, !todo.reminderDismissed, let fireAt = todo.nextReminderAt else {
+        let candidates = todos.compactMap { todo -> (Todo, Date)? in
+            guard todo.canCancelReminder, let fireAt = todo.nextReminderAt else {
                 return nil
             }
             return (todo, fireAt)
@@ -261,7 +268,7 @@ final class ReminderManager: ObservableObject {
         guard !item.isPreview else { return }
         switch item.kind {
         case .todo(let uuid):
-            todoStore?.snoozeReminder(uuid, minutes: minutes)
+            todoStore?.snoozeReminder(uuid, dueDate: item.dueDate, minutes: minutes)
         case .schedule(let uuid):
             let key = item.id
             scheduleSnoozeTimers[key]?.invalidate()
@@ -280,7 +287,7 @@ final class ReminderManager: ObservableObject {
         guard !item.isPreview else { return }
         switch item.kind {
         case .todo(let uuid):
-            todoStore?.dismissReminder(uuid)
+            todoStore?.dismissReminder(uuid, dueDate: item.dueDate)
         case .schedule:
             scheduleSnoozeTimers[item.id]?.invalidate()
             scheduleSnoozeTimers.removeValue(forKey: item.id)
@@ -291,7 +298,7 @@ final class ReminderManager: ObservableObject {
         closePopup(id: item.id)
         guard !item.isPreview else { return }
         if case .todo(let uuid) = item.kind {
-            todoStore?.completeFromReminder(uuid)
+            todoStore?.completeFromReminder(uuid, dueDate: item.dueDate)
         }
     }
 
@@ -299,6 +306,7 @@ final class ReminderManager: ObservableObject {
         guard let idx = activePanels.firstIndex(where: { $0.id == id }) else { return }
         let entry = activePanels.remove(at: idx)
         let panel = entry.panel
+        panel.ignoresMouseEvents = true
 
         let exitFrame = NSRect(
             x: panel.frame.origin.x + 24,
@@ -397,7 +405,7 @@ struct ReminderPopupCardView: View {
     }
 
     private var timingBadgeText: String {
-        guard let due = item.dueDate else { return "现在提醒" }
+        let due = item.dueDate
         let hhmm = Self.hhmmFormatter.string(from: due)
         let diff = Int(due.timeIntervalSinceNow.rounded())
         if diff > 90 {

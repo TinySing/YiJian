@@ -7,6 +7,8 @@ PROJ_DIR="$(cd "$(dirname "$0")" && pwd)"
 SDK="$(xcrun --show-sdk-path)"
 BUILD_DIR="$PROJ_DIR/build"
 APP_BUNDLE="$BUILD_DIR/一见.app"
+INSTALL_APP="/Applications/一见.app"
+PREVIOUS_APP="$BUILD_DIR/.previous-install"
 
 echo "==> SDK: $SDK"
 
@@ -49,5 +51,27 @@ printf 'APPL????' > "$APP_BUNDLE/Contents/PkgInfo"
 echo "==> ad-hoc 签名…"
 codesign -s - --force --deep "$APP_BUNDLE" 2>&1 || true
 
-echo "==> 完成: $APP_BUNDLE"
-echo "    运行: open $APP_BUNDLE"
+if ps -axo comm= | grep -Fxq "$INSTALL_APP/Contents/MacOS/MacTool"; then
+    echo "一见正在运行，请退出后重新运行构建，原安装版未更改。" >&2
+    exit 1
+fi
+
+echo "==> 安装到应用程序目录…"
+if [ -e "$PREVIOUS_APP" ]; then
+    echo "发现上次安装备份 $PREVIOUS_APP，请先检查处理。" >&2
+    exit 1
+fi
+if [ -e "$INSTALL_APP" ]; then
+    mv "$INSTALL_APP" "$PREVIOUS_APP"
+fi
+if ! mv "$APP_BUNDLE" "$INSTALL_APP"; then
+    if [ -e "$PREVIOUS_APP" ]; then
+        mv "$PREVIOUS_APP" "$INSTALL_APP"
+    fi
+    echo "安装失败。" >&2
+    exit 1
+fi
+rm -rf "$PREVIOUS_APP"
+
+echo "==> 完成: $INSTALL_APP"
+echo "    运行: open $INSTALL_APP"

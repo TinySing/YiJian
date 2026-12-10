@@ -166,7 +166,8 @@ final class GrokBotQuotaProvider: QuotaWindowProvider {
             limitWindowSeconds: 7 * 86400,
             usedPercent: min(max(used, 0), 999),
             resetAt: resetAt,
-            resetAfterSeconds: resetAt.map { max(0, Int($0.timeIntervalSinceNow)) }
+            resetAfterSeconds: resetAt.map { max(0, Int($0.timeIntervalSinceNow)) },
+            customLabel: "每周"
         )
 
         let status: QuotaStatus = limitReached ? .overdraft : QuotaStatus.tier(remainingPercent: 100 - used)

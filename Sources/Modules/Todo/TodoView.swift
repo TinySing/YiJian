@@ -969,6 +969,9 @@ struct TodoSettingsView: View {
                                             store.toggleComplete(todo.id)
                                         }
                                     },
+                                    onCancelReminder: {
+                                        store.dismissReminder(todo.id, dueDate: todo.dueDate)
+                                    },
                                     onPreviewPopup: {
                                         ReminderManager.shared.previewTodoReminder(todo)
                                     },
@@ -1048,11 +1051,13 @@ struct TodoSettingsView: View {
 private struct TodoSettingsRow: View {
     let todo: Todo
     let onToggle: () -> Void
+    let onCancelReminder: () -> Void
     let onPreviewPopup: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     @State private var isHovered = false
+    @FocusState private var cancelReminderFocused: Bool
 
     private var isOverdue: Bool {
         !todo.completed && todo.dueDate <= Date()
@@ -1153,6 +1158,15 @@ private struct TodoSettingsRow: View {
             }
 
             Spacer(minLength: 8)
+
+            if todo.canCancelReminder {
+                Button("取消提醒", action: onCancelReminder)
+                    .buttonStyle(GhostPillButtonStyle())
+                    .font(.system(size: 11, weight: .medium))
+                    .focused($cancelReminderFocused)
+                    .keyboardShortcut(cancelReminderFocused ? KeyboardShortcut(.delete, modifiers: .command) : nil)
+                    .help("取消本次提醒（聚焦后按 ⌘⌫）")
+            }
 
             if !todo.completed {
                 Button(action: onPreviewPopup) {
