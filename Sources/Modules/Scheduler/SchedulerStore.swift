@@ -14,6 +14,7 @@ final class SchedulerStore: ObservableObject {
     private var dispatchTimer: Timer?
     private var nextFireDates: [UUID: Date] = [:]
     private var runningCommands: [UUID: (id: UUID, task: Task<Void, Never>)] = [:]
+    private var didRunLaunchSchedules = false
     private let maxResults = 50
 
     init() {
@@ -93,6 +94,25 @@ final class SchedulerStore: ObservableObject {
     }
 
     // MARK: - 单一精准 Timer 调度（空闲 0 轮询）
+
+    func runLaunchSchedules(now: Date = Date()) {
+        guard !didRunLaunchSchedules else { return }
+        didRunLaunchSchedules = true
+
+        var due: [Schedule] = []
+        var updated = schedules
+        for index in updated.indices where updated[index].enabled && updated[index].trigger == .appLaunch {
+            updated[index].lastRun = now
+            due.append(updated[index])
+        }
+        if !due.isEmpty {
+            schedules = updated
+            save()
+        }
+        for schedule in due {
+            execute(schedule)
+        }
+    }
 
     func reschedule(recalculate: Bool = false, now: Date = Date()) {
         dispatchTimer?.invalidate()
@@ -185,7 +205,7 @@ final class SchedulerStore: ObservableObject {
         if !result.success {
             ReminderManager.shared.presentScheduleReminder(
                 scheduleId: schedule.id,
-                title: "定时任务执行失败：\(schedule.name)",
+                title: "任务执行失败：\(schedule.name)",
                 body: result.output.isEmpty ? "退出码 \(result.exitCode ?? -1)" : result.output
             )
         }

@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // 定时任务：启动调度（App 运行时 Timer；launchd 兜底已移除）
         schedulerStore.reschedule()
+        schedulerStore.runLaunchSchedules()
 
         // ⌘, 快捷键打开设置
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in

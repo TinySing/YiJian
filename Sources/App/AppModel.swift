@@ -4,6 +4,7 @@
 
 import Foundation
 import SwiftUI
+import ServiceManagement
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -27,6 +28,8 @@ final class AppModel: ObservableObject {
     private let configFile = JSONFile<AppConfig>("config.json")
     private var lastSavedConfig: AppConfig
     private var pendingConfigSave: Task<Void, Never>?
+    @Published private(set) var launchAtLoginNeedsApproval = false
+    @Published private(set) var launchAtLoginError: String?
 
     // MARK: - 模块注册 + 模块 store
 
@@ -49,6 +52,40 @@ final class AppModel: ObservableObject {
         self.lastSavedConfig = loadedConfig
         self.registry = ModuleRegistry(modules: modules)
         self.todoStore = todoStore
+        refreshLaunchAtLoginStatus()
+    }
+
+    // MARK: - 登录时自动启动
+
+    func refreshLaunchAtLoginStatus() {
+        let status = SMAppService.mainApp.status
+        launchAtLoginNeedsApproval = status == .requiresApproval
+        config.launchAtLogin = status == .enabled
+        launchAtLoginError = nil
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        launchAtLoginError = nil
+        do {
+            if enabled {
+                if SMAppService.mainApp.status == .requiresApproval {
+                    openLoginItemsSettings()
+                } else {
+                    try SMAppService.mainApp.register()
+                }
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            refreshLaunchAtLoginStatus()
+            launchAtLoginError = "无法\(enabled ? "开启" : "关闭")自启：\(error.localizedDescription)"
+            return
+        }
+        refreshLaunchAtLoginStatus()
+    }
+
+    func openLoginItemsSettings() {
+        SMAppService.openSystemSettingsLoginItems()
     }
 
     func attachQuotaStore(_ store: QuotaStore) {

@@ -9,11 +9,14 @@ enum ScheduleTrigger: Codable, Equatable, Identifiable {
     case weekdays(hour: Int, minute: Int)
     case weekly(weekdays: [Int], hour: Int, minute: Int)  // Calendar weekday: 1=日, 2=一...7=六
     case interval(minutes: Int)
+    case appLaunch
 
     var id: String { displayText }
 
     var displayText: String {
         switch self {
+        case .appLaunch:
+            return "应用启动时"
         case .daily(let h, let m):
             return "每天 \(String(format: "%02d:%02d", h, m))"
         case .weekdays(let h, let m):
@@ -34,6 +37,8 @@ enum ScheduleTrigger: Codable, Equatable, Identifiable {
     func nextFireDate(after now: Date, baseline: Date? = nil) -> Date? {
         let cal = Calendar.current
         switch self {
+        case .appLaunch:
+            return nil
         case .daily(let h, let m):
             let comps = DateComponents(hour: h, minute: m, second: 0)
             return cal.nextDate(after: now, matching: comps, matchingPolicy: .nextTime)

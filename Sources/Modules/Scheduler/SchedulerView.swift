@@ -9,12 +9,12 @@ struct SchedulerPanelCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("定时任务")
+            Text("任务")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             if store.schedules.isEmpty {
-                Text("还没有定时任务")
+                Text("还没有任务")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             } else {
@@ -58,14 +58,9 @@ struct SchedulerSettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // 顶部标题栏
                 HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("定时任务")
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
-                            .foregroundStyle(SoftPalette.textPrimary)
-                        Text("每天 / 工作日 / 每周 / 间隔触发，支持右上角置顶弹窗提醒或执行本地命令")
-                            .font(.system(size: 11))
-                            .foregroundStyle(SoftPalette.textSecondary)
-                    }
+                    Text("任务")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(SoftPalette.textPrimary)
                     Spacer()
                     Button {
                         showAddSheet = true
@@ -87,7 +82,7 @@ struct SchedulerSettingsView: View {
                             Image(systemName: "clock.badge.checkmark")
                                 .font(.system(size: 14))
                                 .foregroundStyle(SoftPalette.textTertiary)
-                            Text("还没有定时任务，点右上角「新建任务」创建第一条")
+                            Text("还没有任务，点右上角「新建任务」创建第一条")
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(SoftPalette.textSecondary)
                         }
@@ -309,6 +304,7 @@ struct ScheduleEditorView: View {
         case weekdays = "工作日"
         case weekly = "每周"
         case interval = "间隔"
+        case appLaunch = "应用启动"
 
         var id: String { rawValue }
     }
@@ -354,7 +350,7 @@ struct ScheduleEditorView: View {
                                 startPoint: .topLeading, endPoint: .bottomTrailing
                             )
                         )
-                    Text(editing == nil ? "新建定时任务" : "编辑定时任务")
+                    Text(editing == nil ? "新建任务" : "编辑任务")
                         .font(.system(size: 16.5, weight: .bold, design: .rounded))
                         .foregroundStyle(SoftPalette.textPrimary)
                 }
@@ -443,7 +439,11 @@ struct ScheduleEditorView: View {
                         }
                     }
 
-                    if triggerTab != .interval {
+                    if triggerTab == .appLaunch {
+                        Text("每次启动一见时执行一次")
+                            .font(.system(size: 12))
+                            .foregroundStyle(SoftPalette.textSecondary)
+                    } else if triggerTab != .interval {
                         HStack(spacing: 10) {
                             Text("时刻")
                                 .font(.system(size: 11.5, weight: .medium))
@@ -558,7 +558,7 @@ struct ScheduleEditorView: View {
                 )
 
                 if actionTab == .remind {
-                    TextField("提醒内容（到点右上角置顶弹窗显示）", text: $remindText)
+                    TextField("提醒内容（触发时右上角置顶弹窗显示）", text: $remindText)
                         .textFieldStyle(.plain)
                         .font(.system(size: 13))
                         .foregroundStyle(SoftPalette.textPrimary)
@@ -631,6 +631,8 @@ struct ScheduleEditorView: View {
         guard let editing else { return }
         name = editing.name
         switch editing.trigger {
+        case .appLaunch:
+            triggerTab = .appLaunch
         case .daily(let h, let m):
             triggerTab = .daily
             clockDate = Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: Date()) ?? clockDate
@@ -666,6 +668,8 @@ struct ScheduleEditorView: View {
 
         let trigger: ScheduleTrigger
         switch triggerTab {
+        case .appLaunch:
+            trigger = .appLaunch
         case .daily:
             trigger = .daily(hour: h, minute: m)
         case .weekdays:

@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class SchedulerModule: MacToolModule {
     let id = "scheduler"
-    let displayName = "定时任务"
+    let displayName = "任务"
     let declarations = ModuleDeclarations(
         panelSummary: false,  // 悬浮窗状态行不显示定时摘要（放 Popover + 设置）
         panelCard: true,      // 展开面板中的最近执行结果

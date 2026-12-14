@@ -2731,7 +2731,7 @@ struct SettingsRootView: View {
         case quota = "AI 用量"
         case general = "通用"
         case todo = "待办"
-        case scheduler = "定时任务"
+        case scheduler = "任务"
         case about = "关于"
 
         var id: String { rawValue }
@@ -2822,7 +2822,7 @@ struct SettingsRootView: View {
                     if let scheduler = model.schedulerStore {
                         SchedulerSettingsView(store: scheduler)
                     } else {
-                        Text("定时任务模块未加载")
+                        Text("任务模块未加载")
                             .foregroundStyle(SoftPalette.textSecondary)
                     }
                 case .about:
@@ -2892,6 +2892,36 @@ struct GeneralSettingsView: View {
                 Text("通用")
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(SoftPalette.textPrimary)
+
+                SoftGlassContainer(outerRadius: 14, padding: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("登录时自动启动")
+                                .font(.system(size: 13))
+                                .foregroundStyle(SoftPalette.textPrimary)
+                            Spacer()
+                            Toggle("登录时自动启动", isOn: Binding(
+                                get: { model.config.launchAtLogin },
+                                set: { model.setLaunchAtLogin($0) }
+                            ))
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                        }
+
+                        if model.launchAtLoginNeedsApproval {
+                            Button("前往系统设置允许自启") {
+                                model.openLoginItemsSettings()
+                            }
+                            .buttonStyle(GhostPillButtonStyle())
+                        }
+
+                        if let error = model.launchAtLoginError {
+                            Text(error)
+                                .font(.system(size: 11))
+                                .foregroundStyle(SoftPalette.overdraft)
+                        }
+                    }
+                }
 
                 // 悬浮窗卡片
                 SoftGlassContainer(outerRadius: 14, padding: 14) {
@@ -2973,6 +3003,10 @@ struct GeneralSettingsView: View {
             .padding(.horizontal, 22)
             .padding(.top, 36)
             .padding(.bottom, 22)
+        }
+        .onAppear { model.refreshLaunchAtLoginStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshLaunchAtLoginStatus()
         }
     }
 
